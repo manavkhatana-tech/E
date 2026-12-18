@@ -1,0 +1,813 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emi AI</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: #10131b;
+  color: white;
+  font-family: Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+/* HEADER */
+
+header {
+  flex-shrink: 0;
+  background: #191e2b;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+header h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.status {
+  color: #45d69a;
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+/* SETTINGS */
+
+.settings {
+  flex-shrink: 0;
+  padding: 12px;
+  background: #191e2b;
+  display: grid;
+  gap: 9px;
+}
+
+input, select {
+  width: 100%;
+  padding: 12px;
+  background: #252c3b;
+  color: white;
+  border: 1px solid #394256;
+  border-radius: 9px;
+  outline: none;
+  font-size: 14px;
+}
+
+button {
+  padding: 11px 13px;
+  border: 0;
+  border-radius: 9px;
+  background: #5279ed;
+  color: white;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+button:disabled {
+  opacity: .5;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.tools button {
+  background: #30394b;
+  font-size: 12px;
+}
+
+#info {
+  font-size: 11px;
+  color: #aab6cc;
+  overflow-wrap: anywhere;
+}
+
+/* CHAT SCROLL */
+
+#chat {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 15px;
+
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: #52617b transparent;
+}
+
+/* MESSAGES */
+
+.msg {
+  max-width: 88%;
+  padding: 12px 15px;
+  border-radius: 14px;
+  margin: 12px 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.Manav {
+  background: #344b81;
+  margin-left: auto;
+}
+
+.Emi {
+  background: #252c3b;
+  margin-right: auto;
+}
+
+.name {
+  font-size: 11px;
+  color: #b9c9ed;
+  margin-bottom: 5px;
+  font-weight: bold;
+}
+
+/* FOOTER */
+
+footer {
+  flex-shrink: 0;
+  width: 100%;
+  background: #191e2b;
+  padding: 11px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  z-index: 10;
+
+  padding-bottom: max(11px, env(safe-area-inset-bottom));
+}
+
+footer input {
+  flex: 1;
+  min-width: 0;
+}
+
+#send {
+  min-width: 65px;
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  header {
+    padding: 13px;
+  }
+
+  .settings {
+    padding: 9px;
+    gap: 7px;
+  }
+
+  #chat {
+    padding: 12px;
+  }
+
+  .msg {
+    max-width: 92%;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <h2>✦ Emi AI</h2>
+    <div class="status">● Groq AI Assistant</div>
+  </div>
+  <div>🤖</div>
+</header>
+
+<section class="settings">
+
+  <input
+    type="password"
+    id="apiKey"
+    placeholder="Groq API Key"
+    autocomplete="off"
+  >
+
+  <select id="model">
+    <option value="openai/gpt-oss-120b">
+      GPT OSS 120B
+    </option>
+
+    <option value="openai/gpt-oss-20b">
+      GPT OSS 20B
+    </option>
+
+    <option value="qwen/qwen3.8-27b">
+      Qwen 3.8 27B
+    </option>
+  </select>
+
+  <div class="tools">
+    <button onclick="createFile()">Create File</button>
+    <button onclick="connectFile()">Open File</button>
+    <button onclick="editRole()">Edit Role</button>
+    <button onclick="clearChat()">Clear Chat</button>
+  </div>
+
+  <div id="info">No file connected.</div>
+
+</section>
+
+<main id="chat"></main>
+
+<footer>
+  <input
+    id="message"
+    placeholder="Message Emi..."
+    onkeydown="if(event.key==='Enter' && !event.isComposing)send()"
+  >
+  <button id="send" onclick="send()">Send</button>
+</footer>
+
+<script>
+
+// =====================================
+// 1. EMI ROLE
+// =====================================
+
+let role = `Your name is Emi.
+You are an intelligent AI assistant.
+Your user's name is Manav.
+
+You are friendly, helpful and respectful.
+Always follow your identity.
+You must follow the instructions in this role.
+
+Respond naturally to Manav.`;
+
+// =====================================
+// 2. VARIABLES
+// =====================================
+
+let messages = [];
+let fileHandle = null;
+let busy = false;
+
+const info = document.getElementById("info");
+const chat = document.getElementById("chat");
+
+// =====================================
+// 3. CHAT SCROLL
+// =====================================
+
+function scrollBottom(behavior = "smooth") {
+
+  requestAnimationFrame(() => {
+
+    chat.scrollTo({
+      top: chat.scrollHeight,
+      behavior: behavior
+    });
+
+  });
+
+}
+
+// =====================================
+// 4. DISPLAY CHAT
+// =====================================
+
+function render() {
+
+  chat.innerHTML = "";
+
+  messages.forEach(m => {
+
+    const box = document.createElement("div");
+
+    box.className = "msg " + m.name;
+
+    const name = document.createElement("div");
+
+    name.className = "name";
+    name.textContent = m.name;
+
+    const content = document.createElement("div");
+
+    content.textContent = m.text;
+
+    box.append(name, content);
+
+    chat.appendChild(box);
+
+  });
+
+  scrollBottom();
+
+}
+
+// =====================================
+// 5. GENERATE TXT CONTENT
+// =====================================
+
+function fileContent() {
+
+  let output = "";
+
+  output += "========== ROLE ==========\n\n";
+
+  output += role;
+
+  output += "\n\n========== CHAT HISTORY ==========\n\n";
+
+  messages.forEach(m => {
+
+    output += m.name + ": ";
+    output += JSON.stringify(m.text);
+    output += "\n";
+
+  });
+
+  return output;
+
+}
+
+// =====================================
+// 6. AUTOMATIC OVERWRITE
+// =====================================
+
+async function autoSave() {
+
+  if (!fileHandle) {
+    throw new Error("No file connected!");
+  }
+
+  const writable = await fileHandle.createWritable();
+
+  await writable.write(fileContent());
+
+  await writable.close();
+
+  info.textContent =
+    "✓ Automatically saved: " + fileHandle.name;
+
+}
+
+// =====================================
+// 7. CREATE FILE
+// =====================================
+
+async function createFile() {
+
+  try {
+
+    if (!window.showSaveFilePicker) {
+
+      throw new Error(
+        "File picker unsupported. Use supported Chrome or Edge."
+      );
+
+    }
+
+    const handle = await window.showSaveFilePicker({
+
+      suggestedName: "Emi.txt",
+
+      types: [{
+        description: "Text File",
+        accept: {
+          "text/plain": [".txt"]
+        }
+      }]
+
+    });
+
+    fileHandle = handle;
+
+    messages = [];
+
+    await autoSave();
+
+    render();
+
+    info.textContent =
+      "✓ Created and connected: " + fileHandle.name;
+
+  } catch(error) {
+
+    if (error.name !== "AbortError") {
+      info.textContent = error.message;
+    }
+
+  }
+
+}
+
+// =====================================
+// 8. OPEN EXISTING FILE
+// =====================================
+
+async function connectFile() {
+
+  try {
+
+    if (!window.showOpenFilePicker) {
+
+      throw new Error(
+        "Direct file access is not supported by this browser."
+      );
+
+    }
+
+    const handles = await window.showOpenFilePicker({
+
+      types: [{
+        description: "Emi Text File",
+        accept: {
+          "text/plain": [".txt"]
+        }
+      }],
+
+      multiple: false
+
+    });
+
+    fileHandle = handles[0];
+
+    await loadFile();
+
+    info.textContent =
+      "✓ Connected: " + fileHandle.name;
+
+  } catch(error) {
+
+    if (error.name !== "AbortError") {
+      info.textContent = error.message;
+    }
+
+  }
+
+}
+
+// =====================================
+// 9. READ TXT FILE
+// =====================================
+
+async function loadFile() {
+
+  const file = await fileHandle.getFile();
+
+  const content = await file.text();
+
+  const roleMarker = "========== ROLE ==========";
+  const chatMarker = "========== CHAT HISTORY ==========";
+
+  const r = content.indexOf(roleMarker);
+  const c = content.indexOf(chatMarker);
+
+  if (r === -1 || c === -1 || c < r) {
+
+    throw new Error("Invalid Emi.txt format!");
+
+  }
+
+  role = content.slice(
+    r + roleMarker.length,
+    c
+  ).trim();
+
+  const history = content.slice(
+    c + chatMarker.length
+  );
+
+  messages = [];
+
+  history.split(/\r?\n/).forEach(line => {
+
+    const match = line.match(/^(Manav|Emi):\s*(.*)$/);
+
+    if (!match) return;
+
+    try {
+
+      messages.push({
+
+        name: match[1],
+        text: JSON.parse(match[2])
+
+      });
+
+    } catch(error) {
+
+      console.warn("Invalid chat line skipped.");
+
+    }
+
+  });
+
+  render();
+
+}
+
+// =====================================
+// 10. EDIT ROLE
+// =====================================
+
+async function editRole() {
+
+  const updated = prompt(
+    "Edit Emi Role:",
+    role
+  );
+
+  if (updated === null) return;
+
+  role = updated;
+
+  if (fileHandle) {
+
+    try {
+
+      await autoSave();
+
+    } catch(error) {
+
+      info.textContent = error.message;
+
+    }
+
+  } else {
+
+    info.textContent =
+      "Role updated. Connect a file to save.";
+
+  }
+
+}
+
+// =====================================
+// 11. CLEAR CHAT
+// =====================================
+
+async function clearChat() {
+
+  if (!confirm("Clear all conversation history?")) return;
+
+  messages = [];
+
+  render();
+
+  if (fileHandle) {
+
+    try {
+
+      await autoSave();
+
+    } catch(error) {
+
+      info.textContent = error.message;
+
+    }
+
+  }
+
+}
+
+// =====================================
+// 12. GROQ AI ENGINE
+// =====================================
+
+async function askGroq() {
+
+  const apiKey = document
+    .getElementById("apiKey")
+    .value.trim();
+
+  const model = document
+    .getElementById("model")
+    .value;
+
+  if (!apiKey) {
+    throw new Error("Enter Groq API Key!");
+  }
+
+  const apiMessages = [
+
+    {
+      role: "system",
+      content: role
+    },
+
+    ...messages.map(m => ({
+
+      role: m.name === "Manav"
+        ? "user"
+        : "assistant",
+
+      content: m.text
+
+    }))
+
+  ];
+
+  const response = await fetch(
+    "https://api.groq.com/openai/v1/chat/completions",
+    {
+
+      method: "POST",
+
+      headers: {
+
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + apiKey
+
+      },
+
+      body: JSON.stringify({
+
+        model: model,
+        messages: apiMessages,
+        max_tokens: 2048
+
+      })
+
+    }
+
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+
+    throw new Error(
+      data.error?.message || "Groq API Error"
+    );
+
+  }
+
+  if (!data.choices || !data.choices[0]) {
+
+    throw new Error("No AI response received!");
+
+  }
+
+  return data.choices[0].message.content;
+
+}
+
+// =====================================
+// 13. SEND MESSAGE
+// =====================================
+
+async function send() {
+
+  if (busy) return;
+
+  const input = document.getElementById("message");
+
+  const text = input.value.trim();
+
+  if (!text) return;
+
+  if (!fileHandle) {
+
+    alert("First create or connect Emi.txt!");
+
+    return;
+
+  }
+
+  if (!document.getElementById("apiKey").value.trim()) {
+
+    alert("Enter Groq API Key!");
+
+    return;
+
+  }
+
+  busy = true;
+
+  const sendButton = document.getElementById("send");
+
+  sendButton.disabled = true;
+
+  input.value = "";
+
+  messages.push({
+
+    name: "Manav",
+    text: text
+
+  });
+
+  render();
+
+  try {
+
+    // Save Manav's message
+
+    await autoSave();
+
+    // Ask Groq
+
+    const reply = await askGroq();
+
+    messages.push({
+
+      name: "Emi",
+      text: reply
+
+    });
+
+    render();
+
+    // Save both messages
+
+    await autoSave();
+
+  } catch(error) {
+
+    messages.push({
+
+      name: "Emi",
+      text: "Error: " + error.message
+
+    });
+
+    render();
+
+    try {
+
+      await autoSave();
+
+    } catch(saveError) {
+
+      info.textContent =
+        "Save error: " + saveError.message;
+
+    }
+
+  }
+
+  busy = false;
+
+  sendButton.disabled = false;
+
+  input.focus();
+
+}
+
+// =====================================
+// 14. MOBILE KEYBOARD ADJUSTMENT
+// =====================================
+
+const messageInput = document.getElementById("message");
+
+messageInput.addEventListener("focus", () => {
+
+  setTimeout(() => {
+    scrollBottom();
+  }, 250);
+
+});
+
+// =====================================
+// 15. STARTUP
+// =====================================
+
+render();
+
+if (
+  !window.showOpenFilePicker ||
+  !window.showSaveFilePicker
+) {
+
+  info.textContent =
+    "File access unsupported. Try a supported browser on HTTPS or localhost.";
+
+}
+
+</script>
+
+</body>
+</html>
